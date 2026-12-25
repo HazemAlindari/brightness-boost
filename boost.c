@@ -12,6 +12,7 @@
 //   boost follow [s]  track macOS's own brightness level and re-express it on a stretched
 //                     scale (default: the largest scale that fits, about 1.23, so slider 100% = DAC full scale).
 //                     The slider, brightness keys, auto-brightness and True Tone keep working.
+//                     Also switches off macOS's dim-room limit on the slider maximum.
 //   boost off         clear the override and hand control back to macOS
 //   boost status
 //
@@ -23,7 +24,7 @@
 //   "follow" follower, about 1300 times a second, code derived from macOS's level
 // "off" stops the helper. Helpers pause while the display sleeps.
 // See docs/FINDINGS.md for how all of this was established.
-// Build: make   (or: clang -O2 -framework IOKit -framework CoreFoundation -framework CoreGraphics -o boost boost.c)
+// Build: make   (or: clang -O2 -framework IOKit -framework CoreFoundation -framework CoreGraphics -lobjc -o boost boost.c)
 #include <IOKit/IOKitLib.h>
 #include <CoreFoundation/CoreFoundation.h>
 #include <stdio.h>
@@ -35,6 +36,11 @@
 #include <time.h>
 #include <mach-o/dyld.h>
 #include <CoreGraphics/CoreGraphics.h>
+#include <dlfcn.h>
+#include <pthread.h>
+#include <pthread/qos.h>
+#include <objc/runtime.h>
+#include <objc/message.h>
 
 #define PIDFILE "/tmp/brightness-boost.pid"
 
@@ -82,6 +88,34 @@ static void keep(io_service_t s, long long code) {      // runs in its own exec'
         set(s, CFSTR("IOMFBBrightnessLevelIDAC"), (i & 1) ? code : code - 1);
     }
 }
+// The brightness daemon scales the slider maximum down in dim rooms ("dynamic slider":
+// 0.8 at ~220 lux, so 100% asks for 420 nits, not 500). Switching it off does not survive
+// a reboot, so the follower does it itself and re-checks now and then; "off" turns it
+// back on. The daemon is reached through its private client class, called from C.
+static id cb_client(void) {
+    static id c;
+    if (!c) {
+        dlopen("/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness", RTLD_NOW);
+        Class k = objc_getClass("BrightnessSystemClient");
+        if (k) c = ((id (*)(id, SEL))objc_msgSend)((id)k, sel_registerName("new"));
+    }
+    return c;
+}
+static int dynamic_slider_get(void) {            // 1 on, 0 off, -1 unknown
+    id c = cb_client(); if (!c) return -1;
+    CFTypeRef v = (CFTypeRef)((id (*)(id, SEL, CFStringRef))objc_msgSend)(c, sel_registerName("copyPropertyForKey:"), CFSTR("DynamicSliderEnable"));
+    int r = -1;
+    if (v) {
+        if (CFGetTypeID(v) == CFBooleanGetTypeID()) r = CFBooleanGetValue((CFBooleanRef)v);
+        else if (CFGetTypeID(v) == CFNumberGetTypeID()) { int n = 0; CFNumberGetValue((CFNumberRef)v, kCFNumberIntType, &n); r = n != 0; }
+        CFRelease(v);
+    }
+    return r;
+}
+static void dynamic_slider_set(int on) {
+    id c = cb_client(); if (!c) return;
+    ((BOOL (*)(id, SEL, CFTypeRef, CFStringRef))objc_msgSend)(c, sel_registerName("setProperty:forKey:"), on ? kCFBooleanTrue : kCFBooleanFalse, CFSTR("DynamicSliderEnable"));
+}
 // nits -> LED current uses Apple's own calibration polynomial from this panel's device tree
 // (mA = c0 + c1*x + c2*x^2, x = nits/500); current -> DAC code is linear, with 500 nits
 // (13.93 mA) measured at about code 52600-54000.
@@ -98,10 +132,19 @@ static long long code_for_nits(double nits, double scale) {
 }
 static void follow(io_service_t s, double scale) {     // runs in its own exec'd process
     FILE *f = fopen(PIDFILE, "w"); if (f) { fprintf(f, "%d\n", getpid()); fclose(f); }
+    // The loop has to wake every 0.7 ms on time. At login the machine is busy and a
+    // default-priority thread is woken late, which leaves gaps macOS's updates show
+    // through as flicker. Ask for the highest ordinary scheduling class.
+    pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
     long long last_lvl = -1, last_code = -1; int active = 0;
-    uint64_t hot_until = 0, last_assert = 0, last_sleepcheck = 0; int asleep = 0;
+    uint64_t hot_until = 0, last_assert = 0, last_sleepcheck = 0, last_dyncheck = 0; int asleep = 0;
     for (;;) {
         uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
+        // at start (the daemon may not be up yet right after login) and every 20 s after
+        if (!last_dyncheck || now - last_dyncheck > 20000000000ull) {
+            if (dynamic_slider_get() == 1) dynamic_slider_set(0);
+            last_dyncheck = now;
+        }
         int hot = now < hot_until;
         // macOS's value is applied with a later frame, i.e. after a correction written right behind
         // it, so reacting quickly is not enough: the scaled value has to be rewritten continuously.
@@ -152,6 +195,7 @@ int main(int argc, char **argv) {
         return 0;
     } else if (!strcmp(cmd, "off")) {
         stop_keeper();
+        dynamic_slider_set(1);                  // hand the room-lighting limit back to macOS too
         long long lvl = get(s, CFSTR("IOMFBBrightnessLevel"));
         set(s, CFSTR("IOMFBBrightnessLevelIDAC"), -1);
         // the controller only re-applies the nits level when it changes, so nudge it

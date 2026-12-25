@@ -9,8 +9,12 @@ BIN     := tools/bin
 
 all: boost
 
+# Remove the old binary first, so a running helper keeps its own copy. After a
+# rebuild, run `make install-agent`: starting the new binary through the old
+# login-item registration gets it killed ("Code Signature Invalid", FINDINGS 11).
 boost: boost.c
-	$(CC) $(CFLAGS) -framework IOKit -framework CoreFoundation -framework CoreGraphics -o $@ $<
+	rm -f $@
+	$(CC) $(CFLAGS) -framework IOKit -framework CoreFoundation -framework CoreGraphics -lobjc -o $@ $<
 
 tools: $(addprefix $(BIN)/,$(TOOLS))
 
@@ -32,8 +36,7 @@ $(BIN)/smc: tools/smc.c | $(BIN)
 $(BIN)/watch: tools/watch.c | $(BIN)
 	$(CC) -framework IOKit -framework CoreFoundation -o $@ $<
 
-# Start the follower at every login. Stop any running helper first: replacing the
-# binary under a running process can get that process killed.
+# Start the follower at every login.
 install-agent: boost
 	mkdir -p $(HOME)/Library/LaunchAgents
 	sed 's#__BOOST_PATH__#$(CURDIR)/boost#' launchd/$(AGENT).plist.template > $(PLIST)

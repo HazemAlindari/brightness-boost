@@ -37,9 +37,9 @@ the display controller that sets the backlight LED current directly.
 
 | Mode | Command | Behaviour |
 |---|---|---|
-| Follower | `boost follow` | Tracks whatever level macOS wants and re-expresses it on a stretched scale. Slider 100% = LED driver full scale. This is the mode to use day to day. |
+| Follower | `boost follow` | Tracks whatever level macOS wants and re-expresses it on a stretched scale. Slider 100% = LED driver full scale. Also switches off macOS's dim-room limit on the slider maximum. Runs as a background process. This is the mode to use day to day. |
 | Fixed | `boost on` | Pins the backlight at full scale regardless of the slider. macOS changes show up as brief dips. |
-| Off | `boost off` | Clears the override and hands control back to macOS. |
+| Off | `boost off` | Stops the background process, clears the override, switches the dim-room limit back on and hands control back to macOS. |
 | Status | `boost status` | Shows the override and whether a helper is running. |
 
 Also: `boost <0-100>` (percent of the headroom above stock maximum), `boost raw <code>`
@@ -55,8 +55,9 @@ make uninstall-agent  # remove the login item
 make tools            # build the diagnostic tools into tools/bin/
 ```
 
-Needs the Xcode Command Line Tools (`clang`). Run `./boost off` before rebuilding: replacing
-the binary under a running helper can get the helper killed.
+Needs the Xcode Command Line Tools (`clang`). A helper that is already running keeps the old
+code until it is restarted. After rebuilding, run `./boost off` and then `make install-agent`
+if you use the login item, or `./boost follow` if you don't.
 
 ## How much brighter
 
@@ -85,8 +86,8 @@ By eye the difference is noticeable but not dramatic.
   beyond its specification. See the disclaimer above.
 - **Fragility.** The property is undocumented. A macOS update could remove it and the tool
   would simply stop working.
-- **Untested.** A reboot with the login item. Display sleep, full sleep and closing the lid
-  were tested and the follower recovers from each. See
+- **Tested.** Display sleep, full sleep, closing the lid and a reboot with the login item:
+  the follower comes back after each. What is still open is in
   [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
 
 ## How it works, in short

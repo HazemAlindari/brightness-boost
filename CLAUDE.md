@@ -62,6 +62,9 @@ adjustment for the matte screen protector; the two stack.
   dump of a framework's contents; names and values read from the device are
   cited as facts. [docs/LEGAL.md](docs/LEGAL.md) says how the information was
   obtained, and stays true.
+- **The follower owns `DynamicSliderEnable`.** It switches the dim-room
+  limit off at start and every 20 s, because a reboot turns it back on;
+  `boost off` switches it back on.
 - **One C file, system frameworks only.** A comment says why a workaround
   exists and names the finding behind it.
 - **Commits**: declarative subject, body says why. No `Co-Authored-By` or
@@ -74,8 +77,11 @@ make                  # ./boost; must build without warnings
 make tools            # diagnostics into tools/bin/
 ```
 
-Run `./boost off` before rebuilding: replacing the binary under a running
-helper can get the helper killed.
+After a rebuild, run `make install-agent`. Starting the new binary through
+the old login-item registration (`launchctl kickstart`) gets it killed at
+launch with "Code Signature Invalid" (FINDINGS 11); it looks like a crash
+and is not one. A helper that is already running keeps the old code until
+restarted.
 
 ```
 ./boost follow                 # day-to-day mode

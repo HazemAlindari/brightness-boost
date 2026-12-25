@@ -147,7 +147,7 @@ Set and read through the private `BrightnessSystemClient` class (`tools/cb.m`).
 
 | Key | Effect | Status |
 |---|---|---|
-| `DynamicSliderEnable` | When on, the slider maximum is scaled by ambient light. At ~220 lux the scaler was 0.8, so "100%" gave 420 nits. Off gives a true 500. **Currently off on this machine**; whether it survives a reboot is untested. | Measured |
+| `DynamicSliderEnable` | When on, the slider maximum is scaled by ambient light. At ~220 lux the scaler was 0.8, so "100%" gave 420 nits. Off gives a true 500. **Does not survive a reboot**: it was back on after a restart. The follower therefore switches it off when it starts and re-checks every 20 s; `boost off` switches it back on. | Measured |
 | `CBAutoBrightnessEnabled` | Turns auto-brightness on and off. (`DisplayBrightnessAuto` reads the state but writing it does nothing.) | Measured |
 | `ColorAdaptationEnabled` | True Tone. | Measured |
 | `CBDisplayPresetLockBrightnessUpdates` | Stops the daemon writing to the display, but also blocks the slider entirely. | Measured |
@@ -254,7 +254,7 @@ sensors did not respond. The boost held for the whole phase.
 `data/invalid/` holds two earlier runs that are **not** valid comparisons: in one the boost
 had silently dropped out, in the other auto-brightness had the "stock" phase at 54 nits.
 
-## 11. Sleep and wake
+## 11. Sleep, wake and reboot
 
 Tested 2026-12-25 with the follower running, auto-brightness and True Tone
 off, slider at 100%. Power is system power minus chip power, in watts.
@@ -277,6 +277,46 @@ off, slider at 100%. Power is system power minus chip power, in watts.
 
 The lid test had its own controls taken straight afterwards: 9.9 W with
 boost off, 11.9 W with the follower restarted.
+
+### Reboot
+
+Tested 2026-12-25. After a restart the login item had started the follower
+once (`runs = 1`, never exited) and it was writing a steady scaled code; the
+owner confirmed by eye that the boost was working. (Measured and seen by
+eye.)
+
+The restart also brought `DynamicSliderEnable` back on, so slider 100% asked
+for 420 nits and the follower's output was only about 101% of stock current.
+With the follower now switching that setting off itself, a start through the
+login item gives level 500 and codes 65534..65535. That was checked by
+restarting the follower through the login item, not by a second reboot.
+
+A second real reboot, with the follower switching the setting off itself,
+confirmed it: two minutes after boot `DynamicSliderEnable` read 0, the login
+item showed `runs = 1`, and the follower was tracking auto-brightness.
+(Measured.)
+
+At login the owner sees the brightness flicker briefly and then settle.
+(Seen by eye.) The cause is not established. Two things happen in those
+seconds: macOS fades the level up when the dim-room limit is switched off,
+and auto-brightness settles; and the machine is busy, so the follower's
+0.7 ms wake-ups may be served late. The follower now asks for the
+user-interactive scheduling class to cover the second. At the one login
+since that change the owner saw no flicker. (Seen by eye, one login; not
+a controlled comparison, so the cause remains unconfirmed.)
+
+### A build trap found on the way
+
+After `boost` was rebuilt, starting it through the already-registered login
+item (`launchctl kickstart`) got the new binary killed at launch, twice:
+`SIGKILL (Code Signature Invalid)`, termination reason "Launch Constraint
+Violation". There was no fault in the code; the same binary ran normally
+when started by hand. It happened once after the file was overwritten in
+place and once after it was deleted and rebuilt, so the file identity is not
+the whole story. What works every time so far is registering the login item
+again (`make install-agent`, which does `bootout` then `bootstrap`), and a
+reboot. (Measured: two crash reports, three clean starts after
+re-registering or rebooting. The mechanism is inferred.)
 
 ## 12. Open questions
 
