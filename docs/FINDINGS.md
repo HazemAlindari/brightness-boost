@@ -172,7 +172,7 @@ auto-brightness picks for that ambient light. Turn auto-brightness off first whe
 | `brightnessCorrection` > 1.0 | Clamped to 1.0. |
 | Daemon overrides | Inert. |
 | Lifting the daemon's 500 cap | Not pursued: the nits path is clamped below the daemon anyway, so the best case is the panel's 524.7 nits. |
-| EDR / HDR headroom (what Vivid, BrightIntosh, Lunar etc. use) | This display reports `HDRMax` = 500, the same as the slider maximum. EDR only has room when the slider is below maximum. Useful on XDR MacBook Pros, not here. |
+| EDR / HDR headroom (what Vivid, BrightIntosh, Lunar etc. use) as a way past 500 nits | This display reports `HDRMax` = 500, the same as the slider maximum. EDR only has room when the slider is below maximum. Useful on XDR MacBook Pros, not here. How EDR behaves together with the follower is section 12. |
 | True Tone off | With True Tone on, white is sent as R 1.00, G 0.82, B 0.66 (at the ambient light during the test), about 15% less computed luminance. With it off the matrix is identity. By eye it looked only bluer, not brighter. |
 
 ### Panel calibration rewrite (unconfirmed, do not touch casually)
@@ -318,6 +318,56 @@ again (`make install-agent`, which does `bootout` then `bootstrap`), and a
 reboot. (Measured: two crash reports, three clean starts after
 re-registering or rebooting. The mechanism is inferred.)
 
-## 12. Open questions
+## 12. HDR content (EDR) with the follower
+
+Tested 2026-12-25, auto-brightness and True Tone off, with a test window
+showing SDR white (1.0) beside HDR white (4.0, clipped by macOS to the
+headroom it grants). Power is system power minus chip power, in watts.
+
+- macOS reports a potential EDR headroom of 2.0 for this display
+  (`NSScreen.maximumPotentialExtendedDynamicRangeColorComponentValue`). At
+  slider 100% the current headroom is 1.0: HDR white equals SDR white.
+  (Measured.)
+- At slider 50% the headroom goes to 2.0 while HDR content is on screen, and
+  macOS raises `IOMFBBrightnessLevel` from 139.4 to 278.6 nits, i.e. slider
+  level x headroom, while the daemon's `NitsPhysical` stays at 139.4.
+  (Measured.)
+- The headroom is held for more than 9 s after the HDR content is gone, then
+  ramps down. A "no HDR" reading taken sooner is still at the raised level.
+  (Measured.)
+- The follower tracks the raised level, so its stretch carries into HDR
+  highlights. (Measured:)
+
+| Slider 50% | macOS level | DAC code | Power, no HDR | Power, HDR shown |
+|---|---|---|---|---|
+| Boost off | 139.4 -> 278.6 nits | unset | 4.6 - 4.8 | 6.7 - 6.9 |
+| Follower, max scale | 139.4 -> 278.6 nits | 17,595 -> 35,655 | 4.9 | 8.0 - 8.1 |
+
+- By the follower's mapping that is SDR white at about 172 nits and HDR
+  white at about 344 nits, against 139 and 279 stock. (Estimate.)
+- The ratio of HDR white to SDR white is still macOS's headroom; the follower
+  does not change it. The largest highlight, about 617 nits by the mapping,
+  would be reached with the slider at or below 250 nits. (Inferred; only
+  slider 50% and 100% were tested.)
+- The HDR half was brighter than the SDR half. (Seen by eye.)
+- With the two halves touching, the border between them appeared to
+  vibrate during the hold. It did so with boost off as well, and more when
+  the window drew once and stayed static than when it redrew twice a
+  second. The brightness itself was not described as flickering. (Seen by
+  eye.) Over 8 s of the hold with boost off, macOS did not change the level
+  once. (Measured.) So this is an effect of the test pattern's hard edge,
+  not of the boost. (Inferred.)
+- With a black gap between the halves and the window left open for the
+  owner to judge at leisure, the HDR half was steady with boost off ("I
+  guess steady") and steady with the follower on. (Seen by eye.)
+- A real HDR video, played by the owner at slider 50% with the follower on:
+  macOS raised the level from 139.4 to 278.5 nits for as long as it played
+  and the follower wrote DAC code 35,645 - 35,646, the same as with the test
+  window. (Measured, one reading every 2 s; `watch` was not running.) The
+  owner saw no flicker. (Seen by eye.) Power during playback swung between
+  about 5 and 14 W with the video decoding and says nothing about the
+  backlight.
+
+## 13. Open questions
 
 Kept in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md), each with what would close it.
