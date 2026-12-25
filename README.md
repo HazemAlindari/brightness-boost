@@ -85,7 +85,8 @@ By eye the difference is noticeable but not dramatic.
   beyond its specification. See the disclaimer above.
 - **Fragility.** The property is undocumented. A macOS update could remove it and the tool
   would simply stop working.
-- **Untested.** Reboot with the login item, and waking from sleep or lid close. See
+- **Untested.** A reboot with the login item. Display sleep, full sleep and closing the lid
+  were tested and the follower recovers from each. See
   [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md).
 
 ## How it works, in short

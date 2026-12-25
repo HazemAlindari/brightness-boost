@@ -254,6 +254,30 @@ sensors did not respond. The boost held for the whole phase.
 `data/invalid/` holds two earlier runs that are **not** valid comparisons: in one the boost
 had silently dropped out, in the other auto-brightness had the "stock" phase at 54 nits.
 
-## 11. Open questions
+## 11. Sleep and wake
+
+Tested 2026-12-25 with the follower running, auto-brightness and True Tone
+off, slider at 100%. Power is system power minus chip power, in watts.
+(Measured.)
+
+| State | Power |
+|---|---|
+| Boost off | 9.5 - 9.8 |
+| Follower on | 11.3 - 12.4 |
+| After full sleep (`pmset sleepnow`, 12 s asleep, woken by key press) | 11.5 - 12.1 |
+| After display sleep (`pmset displaysleepnow`, 10 s), at 6 / 10 / 14 s after wake | 12.1 / 11.9 / 11.7 |
+| After closing the lid for 54 s ("Clamshell Sleep" in the power log), on battery | 12.0 - 12.5 |
+
+- The follower recovers from all three without help. The same process survives
+  (its PID is unchanged) and resumes writing codes 65534..65535.
+- While the display is asleep the follower clears the override (the
+  property reads as unset) and macOS's level reads 0.
+- A reading taken within about 4 s of a display wake is misleadingly low,
+  because the screen is still coming back and `PSTR` lags. Wait 6 s.
+
+The lid test had its own controls taken straight afterwards: 9.9 W with
+boost off, 11.9 W with the follower restarted.
+
+## 12. Open questions
 
 Kept in [OPEN_QUESTIONS.md](OPEN_QUESTIONS.md), each with what would close it.
