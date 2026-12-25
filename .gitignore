@@ -1,0 +1,15 @@
+# build outputs
+/boost
+/tools/bin/
+*.o
+*.dSYM/
+
+# editor / OS noise
+.DS_Store
+*.bak
+*.swp
+
+# scratch output from the diagnostic tools
+*_strings.txt
+*.plist.dump
+/scratch/

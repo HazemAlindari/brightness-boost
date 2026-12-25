@@ -1,0 +1,36 @@
+{
+	"folders": [
+		{
+			"path": "."
+		}
+	],
+	"settings": {
+		"files.exclude": {
+			"boost": true,
+			"tools/bin": true
+		},
+		"C_Cpp.default.macFrameworkPath": [
+			"/System/Library/Frameworks",
+			"/System/Library/PrivateFrameworks"
+		]
+	},
+	"extensions": {
+		"recommendations": [],
+		"unwantedRecommendations": [
+			"espressif.esp-idf-extension",
+			"microchip.mplab-extension-pack",
+			"eclipse-cdt.memory-inspector",
+			"microchip.mplab-clangd",
+			"microchip.mplab-code-configurator",
+			"microchip.mplab-core-da",
+			"microchip.mplab-data-visualizer",
+			"microchip.mplab-extensions-core",
+			"microchip.mplab-extensions-platforms",
+			"microchip.mplab-kconfig",
+			"microchip.mplab-ui",
+			"microchip.mplabx-importer",
+			"microchip.runcmake",
+			"microchip.toolchains"
+		]
+	}
+}
